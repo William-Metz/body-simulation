@@ -1,6 +1,6 @@
 # tests/test_mattress.py
 import numpy as np
-from src.mattress import Column
+from src.mattress import Column, Mattress
 
 
 def test_column_initial_height():
@@ -21,3 +21,36 @@ def test_column_world_position():
     pos = col.get_world_position()
     assert np.isclose(pos[0], 0.3)  # col * width
     assert np.isclose(pos[1], 0.2)  # row * depth
+
+
+def test_mattress_default_grid():
+    mattress = Mattress()
+    assert mattress.rows == 16
+    assert mattress.cols == 8
+    assert len(mattress.columns) == 16 * 8
+
+
+def test_mattress_custom_grid():
+    mattress = Mattress(rows=4, cols=8)
+    assert mattress.rows == 4
+    assert mattress.cols == 8
+
+
+def test_mattress_get_column():
+    mattress = Mattress(rows=4, cols=4)
+    col = mattress.get_column(2, 3)
+    assert col.row == 2
+    assert col.col == 3
+
+
+def test_mattress_set_all_heights():
+    mattress = Mattress(rows=2, cols=2)
+    mattress.set_all_heights(0.75)
+    for col in mattress.columns:
+        assert col.height == 0.75
+
+
+def test_mattress_dimensions():
+    mattress = Mattress(rows=16, cols=8, column_width=0.1, column_depth=0.1)
+    assert np.isclose(mattress.total_width, 0.8)
+    assert np.isclose(mattress.total_depth, 1.6)
