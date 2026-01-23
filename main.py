@@ -45,9 +45,11 @@ class Application:
         presets = get_preset_names()
 
         def make_callback(preset_name):
-            def callback():
-                print(f"Applying preset: {preset_name}")
-                self.apply_preset(preset_name)
+            def callback(state):
+                # state is the checkbox boolean, we apply preset when checked
+                if state:
+                    print(f"Applying preset: {preset_name}")
+                    self.apply_preset(preset_name)
             return callback
 
         # Add buttons for each preset
