@@ -21,10 +21,10 @@ def test_visualizer_builds_meshes():
 
     # Should create meshes without error
     viz._build_body_meshes()
-    viz._build_mattress_mesh()
+    mattress_mesh = viz._build_mattress_surface()
 
     assert len(viz._body_actors) > 0
-    assert viz._mattress_actor is not None
+    assert mattress_mesh is not None
 
 
 def test_visualizer_updates_pressure():
