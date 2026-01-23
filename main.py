@@ -40,6 +40,10 @@ class Application:
         pressures = calculate_pressure(self.body.segments, self.mattress)
         self.visualizer.update_pressure_display(pressures)
 
+        # Force render to update display
+        if self.visualizer._plotter is not None:
+            self.visualizer._plotter.render()
+
     def _add_preset_buttons(self, plotter) -> None:
         """Add preset selection buttons to the plotter."""
         presets = get_preset_names()
