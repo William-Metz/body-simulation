@@ -161,21 +161,37 @@ class Visualizer:
 
         grid = pv.StructuredGrid(xx, yy, zz)
 
-        # Expand pressures to match grid points
+        # Expand pressures to match grid points (average to corners)
         pressure_expanded = np.zeros((ny, nx))
-        pressure_expanded[:-1, :-1] = pressures
-        pressure_expanded[-1, :] = pressure_expanded[-2, :]
-        pressure_expanded[:, -1] = pressure_expanded[:, -2]
+        for r in range(ny):
+            for c in range(nx):
+                cells = []
+                if r > 0 and c > 0:
+                    cells.append(pressures[r-1, c-1])
+                if r > 0 and c < self.mattress.cols:
+                    cells.append(pressures[r-1, c])
+                if r < self.mattress.rows and c > 0:
+                    cells.append(pressures[r, c-1])
+                if r < self.mattress.rows and c < self.mattress.cols:
+                    cells.append(pressures[r, c])
+                if cells:
+                    pressure_expanded[r, c] = np.mean(cells)
 
-        grid.point_data["pressure"] = pressure_expanded.flatten()
+        # Use NaN for zero pressure to make those areas transparent
+        pressure_display = pressure_expanded.copy()
+        pressure_display[pressure_display == 0] = np.nan
+
+        grid.point_data["pressure"] = pressure_display.flatten()
 
         self._pressure_actor = self._plotter.add_mesh(
             grid,
             scalars="pressure",
             cmap=self._pressure_cmap,
-            opacity=0.7,
+            opacity=0.8,
             show_scalar_bar=True,
-            scalar_bar_args={"title": "Pressure (Pa)"}
+            scalar_bar_args={"title": "Pressure (Pa)"},
+            nan_opacity=0.0,  # Make NaN (zero pressure) areas transparent
+            clim=[0, pressures.max()] if pressures.max() > 0 else [0, 1]
         )
 
     def setup_plotter(self) -> pv.Plotter:
