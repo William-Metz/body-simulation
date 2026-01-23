@@ -3,10 +3,15 @@ import numpy as np
 from src.presets import (
     get_preset_names,
     get_preset,
+    get_animated_preset_names,
+    get_animated_preset,
     flat_preset,
     alternating_preset,
     wave_preset,
     body_contour_preset,
+    wave_horizontal_preset,
+    wave_vertical_preset,
+    wave_diagonal_preset,
 )
 from src.mattress import Mattress
 
@@ -56,3 +61,49 @@ def test_get_preset():
     get_preset("flat")(mattress)
     heights = mattress.get_heights_as_array()
     assert np.allclose(heights, 0.5)  # Default flat height
+
+
+def test_get_animated_preset_names():
+    names = get_animated_preset_names()
+    assert "wave_horizontal" in names
+    assert "wave_vertical" in names
+    assert "wave_diagonal" in names
+
+
+def test_wave_horizontal_preset():
+    mattress = Mattress(rows=4, cols=8)
+    wave_horizontal_preset(mattress, phase=0.0, wavelength=0.5)
+    heights = mattress.get_heights_as_array()
+
+    # Horizontal wave should vary along columns (side to side)
+    # Column 0 and column 1 should differ
+    assert not np.allclose(heights[:, 0], heights[:, 1])
+
+
+def test_wave_vertical_preset():
+    mattress = Mattress(rows=8, cols=4)
+    wave_vertical_preset(mattress, phase=0.0, wavelength=0.5)
+    heights = mattress.get_heights_as_array()
+
+    # Vertical wave should vary along rows (head to feet)
+    # Row 0 and row 1 should differ
+    assert not np.allclose(heights[0, :], heights[1, :])
+
+
+def test_wave_diagonal_preset():
+    mattress = Mattress(rows=8, cols=8)
+    wave_diagonal_preset(mattress, phase=0.0)
+    heights = mattress.get_heights_as_array()
+
+    # Wave should vary diagonally
+    assert not np.allclose(heights[0, 0], heights[4, 4])
+
+
+def test_get_animated_preset():
+    mattress = Mattress(rows=4, cols=4)
+    preset_func = get_animated_preset("wave_horizontal")
+    preset_func(mattress, 0.0)
+    heights = mattress.get_heights_as_array()
+    # Should have valid heights
+    assert heights.min() >= 0
+    assert heights.max() <= 1

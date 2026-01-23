@@ -95,8 +95,10 @@ class Visualizer:
                 self._plotter.remove_actor(item["actor"])
                 item["actor"] = self._plotter.add_mesh(
                     new_mesh,
-                    color="tan",
-                    opacity=0.9,
+                    color="#E8B89D",  # Match setup_plotter color
+                    opacity=0.95,
+                    specular=0.3,
+                    smooth_shading=True,
                     name=f"body_{segment.name}"
                 )
 
@@ -116,9 +118,10 @@ class Visualizer:
         self._mattress_actor = self._plotter.add_mesh(
             self._mattress_mesh,
             scalars="height",
-            cmap="Blues",
+            cmap="viridis",  # Match setup_plotter colormap
             opacity=0.9,
             show_scalar_bar=False,
+            smooth_shading=True,
             name="mattress_surface"
         )
 
@@ -131,74 +134,110 @@ class Visualizer:
         if self._pressure_actor is not None:
             self._plotter.remove_actor(self._pressure_actor)
 
-        # Create a flat grid for pressure display (simple 2D heatmap)
-        x = np.linspace(0, self.mattress.total_width, self.mattress.cols + 1)
-        y = np.linspace(0, self.mattress.total_depth, self.mattress.rows + 1)
-        xx, yy = np.meshgrid(x, y)
-
-        # Flat surface just above the mattress
+        # Create individual boxes only for cells WITH pressure (no body = no display)
         max_height = self.mattress.get_heights_as_array().max()
         max_physical = self.mattress.columns[0].max_physical_height
-        z_level = max_height * max_physical + 0.02  # 2cm above highest point
-        zz = np.ones_like(xx) * z_level
+        z_level = max_height * max_physical + 0.015  # 1.5cm above highest point
 
-        grid = pv.StructuredGrid(xx, yy, zz)
+        col_width = self.mattress.total_width / self.mattress.cols
+        col_depth = self.mattress.total_depth / self.mattress.rows
 
-        # Assign pressure as CELL data (not point data) for cleaner grid display
-        # PyVista StructuredGrid cells are ordered (i, j) where i=x, j=y
-        # But pressures is (rows, cols) = (y, x), so we need to transpose
-        grid.cell_data["pressure"] = pressures.T.flatten()
+        # Collect pressure boxes and values
+        boxes = []
+        pressure_values = []
 
-        # Use a colormap where low values (no pressure) are clearly different
-        self._pressure_actor = self._plotter.add_mesh(
-            grid,
-            scalars="pressure",
-            cmap="hot",  # Black (zero) -> Red -> Yellow -> White (high)
-            opacity=0.85,
-            show_scalar_bar=True,
-            scalar_bar_args={"title": "Pressure (Pa)"},
-            clim=[0, pressures.max()] if pressures.max() > 0 else [0, 1]
-        )
+        for r in range(self.mattress.rows):
+            for c in range(self.mattress.cols):
+                p = pressures[r, c]
+                if p > 0:  # Only show cells with actual pressure
+                    x_min = c * col_width
+                    x_max = (c + 1) * col_width
+                    y_min = r * col_depth
+                    y_max = (r + 1) * col_depth
+
+                    box = pv.Box(bounds=[x_min, x_max, y_min, y_max, z_level, z_level + 0.005])
+                    # Assign pressure to this box's cell data (box has 6 cells/faces)
+                    box.cell_data["pressure"] = np.full(box.n_cells, p)
+                    boxes.append(box)
+                    pressure_values.append(p)
+
+        if boxes:
+            # Combine all boxes
+            combined = pv.MultiBlock(boxes).combine()
+
+            max_pressure = max(pressure_values)
+            self._pressure_actor = self._plotter.add_mesh(
+                combined,
+                scalars="pressure",
+                cmap="YlOrRd",  # Yellow -> Orange -> Red
+                opacity=0.9,
+                show_scalar_bar=True,
+                scalar_bar_args={
+                    "title": "Pressure (Pa)",
+                    "position_x": 0.85,
+                    "position_y": 0.1,
+                    "width": 0.1,
+                    "height": 0.4,
+                    "title_font_size": 12,
+                    "label_font_size": 10,
+                },
+                clim=[0, max_pressure]
+            )
+        else:
+            self._pressure_actor = None
 
     def setup_plotter(self) -> pv.Plotter:
         """Create and configure the PyVista plotter."""
         self._plotter = pv.Plotter()
-        self._plotter.set_background("white")
+
+        # Better background - gradient for depth perception
+        self._plotter.set_background("lightgray", top="white")
+
+        # Add lighting for better 3D perception
+        self._plotter.add_light(pv.Light(position=(5, 5, 10), intensity=0.8))
+        self._plotter.add_light(pv.Light(position=(-5, -5, 5), intensity=0.3))
 
         # Build initial meshes
         self._build_body_meshes()
 
-        # Add body meshes
+        # Add body meshes with better visibility
         for item in self._body_actors:
             item["actor"] = self._plotter.add_mesh(
                 item["mesh"],
-                color="tan",
-                opacity=0.9,
+                color="#E8B89D",  # Soft skin tone for contrast
+                opacity=0.95,
+                specular=0.3,
+                smooth_shading=True,
                 name=f"body_{item['segment'].name}"
             )
 
-        # Add mattress surface
+        # Add mattress surface with better colormap
         self._mattress_mesh = self._build_mattress_surface()
         self._mattress_actor = self._plotter.add_mesh(
             self._mattress_mesh,
             scalars="height",
-            cmap="Blues",
+            cmap="viridis",  # Better perceptual uniformity
             opacity=0.9,
             show_scalar_bar=False,
+            smooth_shading=True,
             name="mattress_surface"
         )
 
-        # Add floor plane
+        # Add floor plane with grid pattern
         floor = pv.Plane(
             center=(self.mattress.total_width / 2, self.mattress.total_depth / 2, -0.01),
             direction=(0, 0, 1),
             i_size=self.mattress.total_width * 1.2,
-            j_size=self.mattress.total_depth * 1.2
+            j_size=self.mattress.total_depth * 1.2,
+            i_resolution=10,
+            j_resolution=10
         )
-        self._plotter.add_mesh(floor, color="gray", opacity=0.3)
+        self._plotter.add_mesh(floor, color="lightgray", opacity=0.5, show_edges=True, edge_color="gray")
 
-        # Set camera
+        # Set camera for better viewing angle
         self._plotter.camera_position = "iso"
+        self._plotter.camera.elevation = 25
+        self._plotter.camera.azimuth = 45
         self._plotter.reset_camera()
 
         return self._plotter

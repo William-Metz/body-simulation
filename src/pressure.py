@@ -42,7 +42,9 @@ def _add_segment_pressure(segment: Segment, mattress: Mattress, pressures: np.nd
         overlap_y = max(0, min(seg_max[1], col_max_y) - max(seg_min[1], col_min_y))
         overlap_area = overlap_x * overlap_y
 
-        if overlap_area <= 0:
+        # Require significant overlap (at least 20% of cell area) for cleaner visualization
+        cell_area = col.width * col.depth
+        if overlap_area < cell_area * 0.2:
             continue
 
         # Check if segment is resting on column (within tolerance)
