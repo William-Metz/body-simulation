@@ -131,66 +131,30 @@ class Visualizer:
         if self._pressure_actor is not None:
             self._plotter.remove_actor(self._pressure_actor)
 
-        # Create pressure surface slightly above mattress
-        nx = self.mattress.cols + 1
-        ny = self.mattress.rows + 1
-
-        x = np.linspace(0, self.mattress.total_width, nx)
-        y = np.linspace(0, self.mattress.total_depth, ny)
+        # Create a flat grid for pressure display (simple 2D heatmap)
+        x = np.linspace(0, self.mattress.total_width, self.mattress.cols + 1)
+        y = np.linspace(0, self.mattress.total_depth, self.mattress.rows + 1)
         xx, yy = np.meshgrid(x, y)
 
-        # Get mattress heights for z positioning
-        heights = self.mattress.get_heights_as_array()
+        # Flat surface just above the mattress
+        max_height = self.mattress.get_heights_as_array().max()
         max_physical = self.mattress.columns[0].max_physical_height
-
-        # Position pressure map just above mattress surface
-        zz = np.zeros((ny, nx))
-        for r in range(ny):
-            for c in range(nx):
-                cells = []
-                if r > 0 and c > 0:
-                    cells.append(heights[r-1, c-1])
-                if r > 0 and c < self.mattress.cols:
-                    cells.append(heights[r-1, c])
-                if r < self.mattress.rows and c > 0:
-                    cells.append(heights[r, c-1])
-                if r < self.mattress.rows and c < self.mattress.cols:
-                    cells.append(heights[r, c])
-                if cells:
-                    zz[r, c] = np.mean(cells) * max_physical + 0.01  # 1cm above mattress
+        z_level = max_height * max_physical + 0.02  # 2cm above highest point
+        zz = np.ones_like(xx) * z_level
 
         grid = pv.StructuredGrid(xx, yy, zz)
 
-        # Expand pressures to match grid points (average to corners)
-        pressure_expanded = np.zeros((ny, nx))
-        for r in range(ny):
-            for c in range(nx):
-                cells = []
-                if r > 0 and c > 0:
-                    cells.append(pressures[r-1, c-1])
-                if r > 0 and c < self.mattress.cols:
-                    cells.append(pressures[r-1, c])
-                if r < self.mattress.rows and c > 0:
-                    cells.append(pressures[r, c-1])
-                if r < self.mattress.rows and c < self.mattress.cols:
-                    cells.append(pressures[r, c])
-                if cells:
-                    pressure_expanded[r, c] = np.mean(cells)
+        # Assign pressure as CELL data (not point data) for cleaner grid display
+        grid.cell_data["pressure"] = pressures.flatten()
 
-        # Use NaN for zero pressure to make those areas transparent
-        pressure_display = pressure_expanded.copy()
-        pressure_display[pressure_display == 0] = np.nan
-
-        grid.point_data["pressure"] = pressure_display.flatten()
-
+        # Use a colormap where low values (no pressure) are clearly different
         self._pressure_actor = self._plotter.add_mesh(
             grid,
             scalars="pressure",
-            cmap=self._pressure_cmap,
-            opacity=0.8,
+            cmap="hot",  # Black (zero) -> Red -> Yellow -> White (high)
+            opacity=0.85,
             show_scalar_bar=True,
             scalar_bar_args={"title": "Pressure (Pa)"},
-            nan_opacity=0.0,  # Make NaN (zero pressure) areas transparent
             clim=[0, pressures.max()] if pressures.max() > 0 else [0, 1]
         )
 
