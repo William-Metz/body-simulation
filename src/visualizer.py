@@ -145,7 +145,9 @@ class Visualizer:
         grid = pv.StructuredGrid(xx, yy, zz)
 
         # Assign pressure as CELL data (not point data) for cleaner grid display
-        grid.cell_data["pressure"] = pressures.flatten()
+        # PyVista StructuredGrid cells are ordered (i, j) where i=x, j=y
+        # But pressures is (rows, cols) = (y, x), so we need to transpose
+        grid.cell_data["pressure"] = pressures.T.flatten()
 
         # Use a colormap where low values (no pressure) are clearly different
         self._pressure_actor = self._plotter.add_mesh(
