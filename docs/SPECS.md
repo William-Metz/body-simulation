@@ -28,7 +28,7 @@ Pressure ulcers (bedsores) develop when sustained pressure restricts blood flow 
 ## 2. Functional Requirements
 
 ### FR-1: Body Model
-- System shall represent a human body as 13 rigid segments: head, torso, pelvis, upper arms (×2), forearms (×2), thighs (×2), calves (×2), feet (×2)
+- System shall represent a human body as 13 rigid segments: head, torso, pelvis, upper_arms (×2), forearms (×2), thighs (×2), lower_legs (×2), feet (×2)
 - Each segment shall have configurable dimensions, mass, position, and rotation (Euler angles XYZ)
 - Total body mass shall default to ~70kg distributed anatomically
 - Body shall support optional skeletal articulation via 12 joints with angle constraints
@@ -129,17 +129,17 @@ class Body:
     segments: list[Segment]
     skeleton: Skeleton | None
 
-    @classmethod
-    def create_standard_body() -> Body        # Factory for anatomical model
+    # Standard body with 13 segments is auto-created on instantiation
+    # Skeleton is auto-created for standard bodies with required segments
 ```
 
 ### Simulator Module (`src/simulator.py`)
 
 ```python
 class Simulator:
-    def __init__(body: Body, mattress: Mattress, articulation_enabled: bool = False)
-    def settle(max_iterations: int = 200) -> int  # Returns iterations to converge
-    def step() -> float                            # Single step, returns max movement
+    def __init__(body: Body, mattress: Mattress, articulation_enabled: bool = True)
+    def settle(max_iterations: int = 200, on_step: Callable = None) -> bool  # Returns True if converged
+    def reset_body_position() -> None              # Reset body for re-settling
 ```
 
 ### Pressure Module (`src/pressure.py`)

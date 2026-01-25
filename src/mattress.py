@@ -31,10 +31,10 @@ class Column:
 @dataclass
 class Mattress:
     """A grid of air columns forming the mattress surface."""
-    rows: int = 16  # Along body length (head to toe)
-    cols: int = 8   # Across body width
-    column_width: float = 0.1  # 10cm per column
-    column_depth: float = 0.1  # 10cm per column
+    rows: int = 32  # Along body length (head to toe)
+    cols: int = 16  # Across body width
+    column_width: float = 0.05  # 5cm per column
+    column_depth: float = 0.05  # 5cm per column
     columns: list = field(default_factory=list, init=False)
 
     def __post_init__(self):

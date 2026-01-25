@@ -25,9 +25,11 @@ def test_column_world_position():
 
 def test_mattress_default_grid():
     mattress = Mattress()
-    assert mattress.rows == 16
-    assert mattress.cols == 8
-    assert len(mattress.columns) == 16 * 8
+    assert mattress.rows == 32
+    assert mattress.cols == 16
+    assert len(mattress.columns) == 32 * 16
+    assert mattress.column_width == 0.05  # 5cm columns per spec
+    assert mattress.column_depth == 0.05
 
 
 def test_mattress_custom_grid():
