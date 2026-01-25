@@ -1,0 +1,39 @@
+=== Debug Report: 02_contour ===
+Description: Body contour preset - body should conform to surface
+
+--- Segment Positions ---
+Segment                Center Z   Bottom Z     Pitch°    On Mat?
+-----------------------------------------------------------------
+head                     0.1580     0.0733       -2.5        YES
+torso                    0.1835     0.0736        2.9        YES
+left_upper_arm           0.1521     0.0951        2.9        YES
+right_upper_arm          0.1521     0.0951        2.9        YES
+pelvis                   0.1725     0.0825        0.0        YES
+left_forearm             0.1536     0.1071        2.9      FLOAT
+right_forearm            0.1536     0.1071        2.9      FLOAT
+left_thigh               0.1658     0.0817        2.5        YES
+right_thigh              0.1658     0.0817        2.5        YES
+left_lower_leg           0.1435     0.0873       -1.8        YES
+right_lower_leg          0.1435     0.0873       -1.8        YES
+left_foot                0.1055     0.0587       -9.0        YES
+right_foot               0.1055     0.0587       -9.0        YES
+
+--- Joint Connectivity ---
+neck                 OK
+lower_back           OK
+left_hip             OK
+right_hip            OK
+left_knee            OK
+right_knee           OK
+left_ankle           OK
+right_ankle          OK
+left_shoulder        OK
+right_shoulder       OK
+left_elbow           OK
+right_elbow          OK
+
+--- Pressure Statistics ---
+Max pressure: 4309.4 Pa
+Mean pressure (non-zero): 1756.8 Pa
+Cells with pressure: 142 / 512
+Pressure coverage: 27.7%

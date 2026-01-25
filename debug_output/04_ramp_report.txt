@@ -1,0 +1,39 @@
+=== Debug Report: 04_ramp ===
+Description: Steep ramp - legs should rotate to follow incline
+
+--- Segment Positions ---
+Segment                Center Z   Bottom Z     Pitch°    On Mat?
+-----------------------------------------------------------------
+head                     0.1563     0.0736        1.4        YES
+torso                    0.1873     0.0774        2.9        YES
+left_upper_arm           0.1558     0.0989        2.9      FLOAT
+right_upper_arm          0.1558     0.0989        2.9      FLOAT
+pelvis                   0.1762     0.0862        0.0        YES
+left_forearm             0.1573     0.1109        2.9        YES
+right_forearm            0.1573     0.1109        2.9        YES
+left_thigh               0.1943     0.0839       10.0       SUNK
+right_thigh              0.1943     0.0839       10.0       SUNK
+left_lower_leg           0.1983     0.1433       -1.4        YES
+right_lower_leg          0.1983     0.1433       -1.4        YES
+left_foot                0.1738     0.1438        0.0        YES
+right_foot               0.1738     0.1438        0.0        YES
+
+--- Joint Connectivity ---
+neck                 OK
+lower_back           OK
+left_hip             OK
+right_hip            OK
+left_knee            OK
+right_knee           OK
+left_ankle           OK
+right_ankle          OK
+left_shoulder        OK
+right_shoulder       OK
+left_elbow           OK
+right_elbow          OK
+
+--- Pressure Statistics ---
+Max pressure: 3433.5 Pa
+Mean pressure (non-zero): 1812.8 Pa
+Cells with pressure: 159 / 512
+Pressure coverage: 31.1%

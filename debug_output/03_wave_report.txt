@@ -1,0 +1,39 @@
+=== Debug Report: 03_wave ===
+Description: Wave pattern - body should curve to follow waves
+
+--- Segment Positions ---
+Segment                Center Z   Bottom Z     Pitch°    On Mat?
+-----------------------------------------------------------------
+head                     0.1050     0.0157        5.0        YES
+torso                    0.1275     0.0225       -1.4        YES
+left_upper_arm           0.0832     0.0298       -1.4      FLOAT
+right_upper_arm          0.0832     0.0298       -1.4      FLOAT
+pelvis                   0.1030     0.0130        0.0        YES
+left_forearm             0.0675     0.0243       -1.4        YES
+right_forearm            0.0675     0.0243       -1.4        YES
+left_thigh               0.0963     0.0122        2.5        YES
+right_thigh              0.0963     0.0122        2.5        YES
+left_lower_leg           0.0740     0.0178       -1.8        YES
+right_lower_leg          0.0740     0.0178       -1.8        YES
+left_foot                0.0479     0.0172       -0.4        YES
+right_foot               0.0479     0.0172       -0.4        YES
+
+--- Joint Connectivity ---
+neck                 OK
+lower_back           OK
+left_hip             OK
+right_hip            OK
+left_knee            OK
+right_knee           OK
+left_ankle           OK
+right_ankle          OK
+left_shoulder        OK
+right_shoulder       OK
+left_elbow           OK
+right_elbow          OK
+
+--- Pressure Statistics ---
+Max pressure: 3634.9 Pa
+Mean pressure (non-zero): 1787.4 Pa
+Cells with pressure: 200 / 512
+Pressure coverage: 39.1%

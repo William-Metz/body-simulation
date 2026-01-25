@@ -1,0 +1,39 @@
+=== Debug Report: 01_flat ===
+Description: Flat mattress - body should lie flat
+
+--- Segment Positions ---
+Segment                Center Z   Bottom Z     Pitch°    On Mat?
+-----------------------------------------------------------------
+head                     0.1670     0.0777        5.0        YES
+torso                    0.1895     0.0845       -1.4        YES
+left_upper_arm           0.1453     0.0918       -1.4        YES
+right_upper_arm          0.1453     0.0918       -1.4        YES
+pelvis                   0.1650     0.0750        0.0        YES
+left_forearm             0.1295     0.0863       -1.4        YES
+right_forearm            0.1295     0.0863       -1.4        YES
+left_thigh               0.1583     0.0742        2.5        YES
+right_thigh              0.1583     0.0742        2.5        YES
+left_lower_leg           0.1360     0.0798       -1.8        YES
+right_lower_leg          0.1360     0.0798       -1.8        YES
+left_foot                0.1099     0.0792       -0.4        YES
+right_foot               0.1099     0.0792       -0.4        YES
+
+--- Joint Connectivity ---
+neck                 OK
+lower_back           OK
+left_hip             OK
+right_hip            OK
+left_knee            OK
+right_knee           OK
+left_ankle           OK
+right_ankle          OK
+left_shoulder        OK
+right_shoulder       OK
+left_elbow           OK
+right_elbow          OK
+
+--- Pressure Statistics ---
+Max pressure: 4309.4 Pa
+Mean pressure (non-zero): 1798.7 Pa
+Cells with pressure: 212 / 512
+Pressure coverage: 41.4%

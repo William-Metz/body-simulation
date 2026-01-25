@@ -256,7 +256,106 @@ class ZoneCyclePattern(MovementPattern):
 
 ---
 
-## 7. Dependencies, Testing & Constraints
+## 7. User Interface & Controls
+
+### Framework
+
+The UI uses PyVista for 3D rendering with an interactive window. The visualizer (`src/visualizer.py`) handles rendering while the application layer (`main.py`) manages UI controls and state.
+
+### 3D Scene Elements
+
+| Element | Description | Visual Style |
+|---------|-------------|--------------|
+| Body segments | 13 rigid box meshes representing body parts | Skin tone (#E8B89D), 95% opacity |
+| Mattress surface | Structured grid of air columns | Viridis colormap (purple→green→yellow by height) |
+| Pressure overlay | Colored patches at contact points | YlOrRd colormap (yellow=low, red=high pressure) |
+| Floor plane | Reference ground plane | Grid pattern, 50% opacity |
+| Pressure scalar bar | Legend showing pressure range | Displays values in Pascals |
+
+### Preset Selection Controls
+
+The left side of the window displays checkbox-style buttons for mattress presets:
+
+**Static Presets** (apply immediately):
+- `flat` — Uniform column heights
+- `alternating` — Checkerboard high/low pattern
+- `body_contour` — Heights matching body shape
+- `pressure_relief_zones` — Lower height under clinical zones
+
+**Animated Presets** (require SPACE to step):
+- `wave_vertical` — Sine wave along body length
+- `wave_horizontal` — Sine wave across body width
+- `wave_diagonal` — Diagonal wave pattern
+
+### Keyboard Controls
+
+| Key | Action |
+|-----|--------|
+| SPACE | Step animation forward one frame (animated presets only) |
+| q | Quit application |
+
+### Mouse Controls
+
+| Action | Effect |
+|--------|--------|
+| Left-drag | Rotate camera around scene |
+| Right-drag | Zoom in/out |
+| Middle-drag | Pan camera position |
+| Scroll wheel | Zoom in/out |
+
+### Camera Setup
+
+- Initial position: Isometric view (45° azimuth, 25° elevation)
+- Target: Center of mattress surface
+- Dual lighting: Main light (0.8 intensity) + ambient fill (0.3 intensity)
+
+### On-Screen Display
+
+- **Upper-right**: Instruction text for controls
+- **Lower-right**: Pressure scalar bar with Pa units
+- **Left sidebar**: Preset selection buttons grouped by type
+
+### Rendering Pipeline
+
+```
+1. User selects preset (button click)
+   │
+   ▼
+2. Mattress heights updated from preset
+   │
+   ▼
+3. Simulator.settle() runs (max 200 iterations)
+   │
+   ▼
+4. Contact points calculated via calculate_contact_points()
+   │
+   ▼
+5. Visualizer updates:
+   ├── update_mattress_meshes() — surface heights + colors
+   ├── update_body_meshes() — segment positions + rotations
+   └── update_contact_points_display() — pressure overlay patches
+   │
+   ▼
+6. PyVista renders frame
+```
+
+### Animation Flow
+
+For animated presets:
+1. Initial phase applied on preset selection
+2. Each SPACE press advances phase by configurable step
+3. Body re-settles on new mattress configuration
+4. Pressure recalculated and display updated
+
+### Performance
+
+- Target frame rate: ≥30 FPS interactive rendering
+- Settling convergence: <0.1mm movement threshold
+- Contact sampling: ~25 points per segment for pressure display
+
+---
+
+## 8. Dependencies, Testing & Constraints
 
 ### Dependencies
 
@@ -292,7 +391,7 @@ class ZoneCyclePattern(MovementPattern):
 
 ---
 
-## 8. Development Roadmap
+## 9. Development Roadmap
 
 ### Phase 1: Core Simulator (Complete)
 - Basic body model with 13 rigid segments

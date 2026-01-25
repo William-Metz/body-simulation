@@ -1,0 +1,39 @@
+=== Debug Report: 04_no_articulation ===
+Description: No articulation - segments settle independently
+
+--- Segment Positions ---
+Segment                Center Z   Bottom Z     Pitch°    On Mat?
+-----------------------------------------------------------------
+head                     0.1550     0.0750        0.0        YES
+left_upper_arm           0.1250     0.0750        0.0        YES
+right_upper_arm          0.1250     0.0750        0.0        YES
+torso                    0.1750     0.0750        0.0        YES
+left_forearm             0.1150     0.0750        0.0        YES
+right_forearm            0.1150     0.0750        0.0        YES
+pelvis                   0.1650     0.0750        0.0        YES
+left_thigh               0.1500     0.0750        0.0        YES
+right_thigh              0.1500     0.0750        0.0        YES
+left_lower_leg           0.1250     0.0750        0.0        YES
+right_lower_leg          0.1250     0.0750        0.0        YES
+left_foot                0.1050     0.0750        0.0        YES
+right_foot               0.1050     0.0750        0.0        YES
+
+--- Joint Connectivity ---
+neck                 GAP=5.0cm
+lower_back           GAP=5.1cm
+left_hip             GAP=2.2cm
+right_hip            GAP=2.2cm
+left_knee            GAP=3.0cm
+right_knee           GAP=3.0cm
+left_ankle           GAP=1.0cm
+right_ankle          GAP=1.0cm
+left_shoulder        GAP=25.7cm
+right_shoulder       GAP=25.7cm
+left_elbow           GAP=5.4cm
+right_elbow          GAP=5.4cm
+
+--- Pressure Statistics ---
+Max pressure: 3433.5 Pa
+Mean pressure (non-zero): 1445.1 Pa
+Cells with pressure: 258 / 512
+Pressure coverage: 50.4%
