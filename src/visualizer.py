@@ -37,17 +37,24 @@ class Visualizer:
             })
 
     def _segment_to_mesh(self, segment: Segment) -> pv.PolyData:
-        """Convert a segment to a PyVista box mesh."""
-        center = segment.position
-        bounds = [
-            center[0] - segment.width / 2,
-            center[0] + segment.width / 2,
-            center[1] - segment.depth / 2,
-            center[1] + segment.depth / 2,
-            center[2] - segment.height / 2,
-            center[2] + segment.height / 2,
-        ]
-        return pv.Box(bounds=bounds)
+        """Convert a segment to a PyVista box mesh, supporting rotation."""
+        w, d, h = segment.dimensions
+
+        # Create box centered at origin
+        box = pv.Box(bounds=[-w/2, w/2, -d/2, d/2, -h/2, h/2])
+
+        # Apply rotation if segment is rotated
+        if hasattr(segment, 'rotation') and not np.allclose(segment.rotation, 0):
+            R = segment.get_rotation_matrix()
+            # PyVista uses 4x4 transform matrix
+            transform = np.eye(4)
+            transform[:3, :3] = R
+            box.transform(transform, inplace=True)
+
+        # Translate to position
+        box.translate(segment.position, inplace=True)
+
+        return box
 
     def _build_mattress_surface(self) -> pv.StructuredGrid:
         """Create a surface mesh for the mattress."""
