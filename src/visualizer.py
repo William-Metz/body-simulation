@@ -1,7 +1,7 @@
 """PyVista-based 3D visualization for body and mattress."""
 import numpy as np
 import pyvista as pv
-from typing import List, Optional
+from typing import List, Optional, Dict
 
 from src.body import Body, Segment
 from src.mattress import Mattress
@@ -20,9 +20,11 @@ class Visualizer:
         self._mattress_actor = None
         self._pressure_mesh = None
         self._pressure_actor = None
+        self._scalar_bar_actor = None
 
-        # Pressure colormap
-        self._pressure_cmap = "RdYlGn_r"  # Red=high, Green=low
+        # Pressure colormap for body segments
+        self._pressure_cmap = "YlOrRd"  # Yellow (low) -> Orange -> Red (high)
+        self._current_segment_pressures: Dict[str, float] = {}
 
     def _build_body_meshes(self) -> None:
         """Create meshes for all body segments."""
@@ -92,17 +94,44 @@ class Visualizer:
         return grid
 
     def update_body_meshes(self) -> None:
-        """Update body meshes to match current segment positions."""
+        """Update body meshes to match current segment positions and pressures."""
+        if self._plotter is None:
+            return
+
+        # Get pressure range for consistent coloring
+        pressures = self._current_segment_pressures
+        max_pressure = max(pressures.values()) if pressures else 0
+
         for item in self._body_actors:
             segment = item["segment"]
             new_mesh = self._segment_to_mesh(segment)
             item["mesh"] = new_mesh
 
-            if item["actor"] is not None and self._plotter is not None:
+            if item["actor"] is not None:
                 self._plotter.remove_actor(item["actor"])
+
+            # Get pressure for this segment
+            seg_pressure = pressures.get(segment.name, 0)
+
+            if max_pressure > 0 and seg_pressure > 0:
+                # Color by pressure - assign pressure value to all points
+                new_mesh.point_data["pressure"] = np.full(new_mesh.n_points, seg_pressure)
                 item["actor"] = self._plotter.add_mesh(
                     new_mesh,
-                    color="#E8B89D",  # Match setup_plotter color
+                    scalars="pressure",
+                    cmap=self._pressure_cmap,
+                    clim=[0, max_pressure],
+                    opacity=0.95,
+                    specular=0.3,
+                    smooth_shading=True,
+                    show_scalar_bar=False,
+                    name=f"body_{segment.name}"
+                )
+            else:
+                # No pressure - use default skin color
+                item["actor"] = self._plotter.add_mesh(
+                    new_mesh,
+                    color="#E8B89D",
                     opacity=0.95,
                     specular=0.3,
                     smooth_shading=True,
@@ -132,55 +161,40 @@ class Visualizer:
             name="mattress_surface"
         )
 
-    def update_pressure_display(self, pressures: np.ndarray) -> None:
-        """Update pressure heatmap overlay on mattress."""
+    def update_segment_pressure_display(self, segment_pressures: Dict[str, float]) -> None:
+        """Update body segment colors based on tissue pressure.
+
+        Args:
+            segment_pressures: Dict mapping segment name to pressure in Pascals
+        """
+        self._current_segment_pressures = segment_pressures
+
         if self._plotter is None:
             return
 
-        # Remove old pressure display
-        if self._pressure_actor is not None:
-            self._plotter.remove_actor(self._pressure_actor)
+        # Remove old scalar bar if present
+        if self._scalar_bar_actor is not None:
+            self._plotter.remove_actor(self._scalar_bar_actor)
+            self._scalar_bar_actor = None
 
-        # Create individual boxes only for cells WITH pressure (no body = no display)
-        max_height = self.mattress.get_heights_as_array().max()
-        max_physical = self.mattress.columns[0].max_physical_height
-        z_level = max_height * max_physical + 0.015  # 1.5cm above highest point
+        # Update body meshes with new pressure colors
+        self.update_body_meshes()
 
-        col_width = self.mattress.total_width / self.mattress.cols
-        col_depth = self.mattress.total_depth / self.mattress.rows
-
-        # Collect pressure boxes and values
-        boxes = []
-        pressure_values = []
-
-        for r in range(self.mattress.rows):
-            for c in range(self.mattress.cols):
-                p = pressures[r, c]
-                if p > 0:  # Only show cells with actual pressure
-                    x_min = c * col_width
-                    x_max = (c + 1) * col_width
-                    y_min = r * col_depth
-                    y_max = (r + 1) * col_depth
-
-                    box = pv.Box(bounds=[x_min, x_max, y_min, y_max, z_level, z_level + 0.005])
-                    # Assign pressure to this box's cell data (box has 6 cells/faces)
-                    box.cell_data["pressure"] = np.full(box.n_cells, p)
-                    boxes.append(box)
-                    pressure_values.append(p)
-
-        if boxes:
-            # Combine all boxes
-            combined = pv.MultiBlock(boxes).combine()
-
-            max_pressure = max(pressure_values)
-            self._pressure_actor = self._plotter.add_mesh(
-                combined,
+        # Add scalar bar for pressure legend
+        max_pressure = max(segment_pressures.values()) if segment_pressures else 0
+        if max_pressure > 0:
+            # Create a dummy mesh just for the scalar bar
+            dummy = pv.Box(bounds=[0, 0.001, 0, 0.001, -1, -0.999])
+            dummy.point_data["pressure"] = np.array([0, max_pressure, 0, 0, 0, 0, 0, 0])
+            self._scalar_bar_actor = self._plotter.add_mesh(
+                dummy,
                 scalars="pressure",
-                cmap="YlOrRd",  # Yellow -> Orange -> Red
-                opacity=0.9,
+                cmap=self._pressure_cmap,
+                clim=[0, max_pressure],
+                opacity=0,  # Invisible mesh, just for scalar bar
                 show_scalar_bar=True,
                 scalar_bar_args={
-                    "title": "Pressure (Pa)",
+                    "title": "Tissue Pressure (Pa)",
                     "position_x": 0.85,
                     "position_y": 0.1,
                     "width": 0.1,
@@ -188,10 +202,39 @@ class Visualizer:
                     "title_font_size": 12,
                     "label_font_size": 10,
                 },
-                clim=[0, max_pressure]
+                name="pressure_legend"
             )
-        else:
-            self._pressure_actor = None
+
+    def update_pressure_display(self, pressures: np.ndarray) -> None:
+        """Legacy: Update pressure display using mattress grid.
+
+        DEPRECATED: Use update_segment_pressure_display() for body tissue pressure.
+        """
+        # Convert grid pressures to approximate segment pressures for backward compat
+        segment_pressures = {}
+        for segment in self.body.segments:
+            seg_bbox = segment.get_bounding_box()
+            seg_min, seg_max = seg_bbox
+
+            # Find overlapping cells and average their pressure
+            total_pressure = 0
+            cell_count = 0
+            col_width = self.mattress.total_width / self.mattress.cols
+            col_depth = self.mattress.total_depth / self.mattress.rows
+
+            for r in range(self.mattress.rows):
+                for c in range(self.mattress.cols):
+                    cell_x = c * col_width
+                    cell_y = r * col_depth
+                    if (seg_min[0] <= cell_x + col_width and seg_max[0] >= cell_x and
+                        seg_min[1] <= cell_y + col_depth and seg_max[1] >= cell_y):
+                        if pressures[r, c] > 0:
+                            total_pressure += pressures[r, c]
+                            cell_count += 1
+
+            segment_pressures[segment.name] = total_pressure / cell_count if cell_count > 0 else 0
+
+        self.update_segment_pressure_display(segment_pressures)
 
     def setup_plotter(self) -> pv.Plotter:
         """Create and configure the PyVista plotter."""

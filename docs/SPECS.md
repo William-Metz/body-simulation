@@ -145,8 +145,9 @@ class Simulator:
 ### Pressure Module (`src/pressure.py`)
 
 ```python
-def calculate_pressure(segments: list[Segment], mattress: Mattress) -> np.ndarray
-    # Returns (rows, cols) array of tissue pressure values in Pascals
+def calculate_segment_pressures(segments: list[Segment], mattress: Mattress) -> dict[str, float]
+    # Returns dict mapping segment name to average tissue pressure in Pascals
+    # Pressure is calculated on each body segment based on contact with mattress
 ```
 
 ### Visualizer Module (`src/visualizer.py`)
@@ -154,8 +155,11 @@ def calculate_pressure(segments: list[Segment], mattress: Mattress) -> np.ndarra
 ```python
 class Visualizer:
     def __init__(body: Body, mattress: Mattress)
-    def update_pressure_display(pressures: np.ndarray)
-    def update_body_positions()
+    def update_segment_pressure_display(segment_pressures: dict[str, float])
+        # Colors body segment meshes based on tissue pressure values
+    def update_body_meshes()
+        # Update segment positions and apply pressure-based coloring
+    def update_mattress_meshes()
     def show()
 ```
 

@@ -1,40 +1,44 @@
-"""Pressure calculation between body segments and mattress columns."""
+"""Pressure calculation on body tissue from mattress contact."""
 import numpy as np
-from typing import List
+from typing import List, Dict
 
 from src.body import Segment
 from src.mattress import Mattress
 
 
-def calculate_pressure(segments: List[Segment], mattress: Mattress) -> np.ndarray:
-    """Calculate contact pressure on body tissue at mattress contact points.
+def calculate_segment_pressures(segments: List[Segment], mattress: Mattress) -> Dict[str, float]:
+    """Calculate contact pressure on each body segment's tissue.
 
-    Returns a 2D array (rows x cols) of tissue pressure values in Pascals.
+    Returns a dict mapping segment name to average pressure in Pascals.
     Pressure represents force per unit area on skin/tissue surface where
-    body contacts mattress columns.
+    the segment contacts the mattress.
     """
-    pressures = np.zeros((mattress.rows, mattress.cols))
+    segment_pressures = {}
 
     for segment in segments:
-        _add_segment_pressure(segment, mattress, pressures)
+        pressure = _calculate_segment_contact_pressure(segment, mattress)
+        segment_pressures[segment.name] = pressure
 
-    return pressures
+    return segment_pressures
 
 
-def _add_segment_pressure(segment: Segment, mattress: Mattress, pressures: np.ndarray) -> None:
-    """Add pressure from a single segment to the pressure array."""
+def _calculate_segment_contact_pressure(segment: Segment, mattress: Mattress) -> float:
+    """Calculate average contact pressure on a single segment."""
     seg_bbox = segment.get_bounding_box()
     seg_min, seg_max = seg_bbox
 
     # Check if segment is rotated
     is_rotated = hasattr(segment, 'rotation') and not np.allclose(segment.rotation, 0)
 
-    # Find which columns this segment overlaps
+    total_contact_area = 0.0
+    total_force = 0.0
+
+    # Find which columns this segment contacts
     for col in mattress.columns:
         col_pos = col.get_world_position()
         col_top_z = col.get_top_z()
 
-        # Column bounding box (x, y only for overlap check)
+        # Column bounding box
         col_min_x = col_pos[0]
         col_max_x = col_pos[0] + col.width
         col_min_y = col_pos[1]
@@ -53,27 +57,76 @@ def _add_segment_pressure(segment: Segment, mattress: Mattress, pressures: np.nd
             overlap_y = max(0, min(seg_max[1], col_max_y) - max(seg_min[1], col_min_y))
             overlap_area = overlap_x * overlap_y
 
-        # Require significant overlap (at least 20% of cell area) for cleaner visualization
+        if overlap_area < 1e-6:
+            continue
+
+        # Check if segment is resting on column (within tolerance)
+        seg_bottom_at_col = _get_segment_bottom_z_at(
+            segment, col_pos[0] + col.width/2, col_pos[1] + col.depth/2
+        )
+        contact_tolerance = 0.02  # 2cm
+        if seg_bottom_at_col > col_top_z + contact_tolerance:
+            continue  # Segment is floating above column
+
+        # Accumulate contact area and force contribution
+        total_contact_area += overlap_area
+        segment_footprint = segment.width * segment.depth
+        weight_fraction = overlap_area / segment_footprint
+        total_force += segment.mass * 9.81 * weight_fraction
+
+    # Average pressure on segment tissue = total force / total contact area
+    if total_contact_area > 1e-6:
+        return total_force / total_contact_area
+    return 0.0
+
+
+# Legacy function for backward compatibility
+def calculate_pressure(segments: List[Segment], mattress: Mattress) -> np.ndarray:
+    """Legacy: Calculate pressure mapped to mattress grid.
+
+    DEPRECATED: Use calculate_segment_pressures() for body tissue pressure.
+    """
+    pressures = np.zeros((mattress.rows, mattress.cols))
+    for segment in segments:
+        _add_segment_pressure_to_grid(segment, mattress, pressures)
+    return pressures
+
+
+def _add_segment_pressure_to_grid(segment: Segment, mattress: Mattress, pressures: np.ndarray) -> None:
+    """Add pressure from segment to mattress grid (legacy)."""
+    seg_bbox = segment.get_bounding_box()
+    seg_min, seg_max = seg_bbox
+    is_rotated = hasattr(segment, 'rotation') and not np.allclose(segment.rotation, 0)
+
+    for col in mattress.columns:
+        col_pos = col.get_world_position()
+        col_top_z = col.get_top_z()
+        col_min_x, col_max_x = col_pos[0], col_pos[0] + col.width
+        col_min_y, col_max_y = col_pos[1], col_pos[1] + col.depth
+
+        if not (seg_max[0] > col_min_x and seg_min[0] < col_max_x and
+                seg_max[1] > col_min_y and seg_min[1] < col_max_y):
+            continue
+
+        if is_rotated:
+            overlap_area = _compute_rotated_overlap(segment, col)
+        else:
+            overlap_x = max(0, min(seg_max[0], col_max_x) - max(seg_min[0], col_min_x))
+            overlap_y = max(0, min(seg_max[1], col_max_y) - max(seg_min[1], col_min_y))
+            overlap_area = overlap_x * overlap_y
+
         cell_area = col.width * col.depth
         if overlap_area < cell_area * 0.2:
             continue
 
-        # Check if segment is resting on column (within tolerance)
         seg_bottom_at_col = _get_segment_bottom_z_at(segment, col_pos[0] + col.width/2, col_pos[1] + col.depth/2)
-        contact_tolerance = 0.02  # 2cm
-        if seg_bottom_at_col > col_top_z + contact_tolerance:
-            continue  # Segment is above column
+        if seg_bottom_at_col > col_top_z + 0.02:
+            continue
 
-        # Calculate pressure contribution
-        # Simplified: distribute segment weight proportionally by overlap area
         segment_footprint = segment.width * segment.depth
         weight_fraction = overlap_area / segment_footprint
-        force = segment.mass * 9.81 * weight_fraction  # Newtons
-
-        # Pressure = Force / Area (Pascals)
-        pressure = force / overlap_area
-
-        pressures[col.row, col.col] += pressure
+        force = segment.mass * 9.81 * weight_fraction
+        pressures[col.row, col.col] += force / overlap_area
 
 
 def _compute_rotated_overlap(segment: Segment, col) -> float:
