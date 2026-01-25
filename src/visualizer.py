@@ -1,10 +1,13 @@
 """PyVista-based 3D visualization for body and mattress."""
 import numpy as np
 import pyvista as pv
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, TYPE_CHECKING
 
 from src.body import Body, Segment
 from src.mattress import Mattress
+
+if TYPE_CHECKING:
+    from src.pressure import ContactPoint
 
 
 class Visualizer:
@@ -20,9 +23,10 @@ class Visualizer:
         self._mattress_actor = None
         self._pressure_mesh = None
         self._pressure_actor = None
+        self._contact_points_actor = None
         self._scalar_bar_actor = None
 
-        # Pressure colormap for body segments
+        # Pressure colormap for contact points
         self._pressure_cmap = "YlOrRd"  # Yellow (low) -> Orange -> Red (high)
         self._current_segment_pressures: Dict[str, float] = {}
 
@@ -94,13 +98,9 @@ class Visualizer:
         return grid
 
     def update_body_meshes(self) -> None:
-        """Update body meshes to match current segment positions and pressures."""
+        """Update body meshes to match current segment positions."""
         if self._plotter is None:
             return
-
-        # Get pressure range for consistent coloring
-        pressures = self._current_segment_pressures
-        max_pressure = max(pressures.values()) if pressures else 0
 
         for item in self._body_actors:
             segment = item["segment"]
@@ -110,33 +110,16 @@ class Visualizer:
             if item["actor"] is not None:
                 self._plotter.remove_actor(item["actor"])
 
-            # Get pressure for this segment
-            seg_pressure = pressures.get(segment.name, 0)
-
-            if max_pressure > 0 and seg_pressure > 0:
-                # Color by pressure - assign pressure value to all points
-                new_mesh.point_data["pressure"] = np.full(new_mesh.n_points, seg_pressure)
-                item["actor"] = self._plotter.add_mesh(
-                    new_mesh,
-                    scalars="pressure",
-                    cmap=self._pressure_cmap,
-                    clim=[0, max_pressure],
-                    opacity=0.95,
-                    specular=0.3,
-                    smooth_shading=True,
-                    show_scalar_bar=False,
-                    name=f"body_{segment.name}"
-                )
-            else:
-                # No pressure - use default skin color
-                item["actor"] = self._plotter.add_mesh(
-                    new_mesh,
-                    color="#E8B89D",
-                    opacity=0.95,
-                    specular=0.3,
-                    smooth_shading=True,
-                    name=f"body_{segment.name}"
-                )
+            # Always use skin color for body segments
+            # Pressure is shown separately via contact points
+            item["actor"] = self._plotter.add_mesh(
+                new_mesh,
+                color="#E8B89D",
+                opacity=0.9,
+                specular=0.3,
+                smooth_shading=True,
+                name=f"body_{segment.name}"
+            )
 
     def update_mattress_meshes(self) -> None:
         """Update mattress surface mesh to match current heights."""
@@ -161,11 +144,83 @@ class Visualizer:
             name="mattress_surface"
         )
 
-    def update_segment_pressure_display(self, segment_pressures: Dict[str, float]) -> None:
-        """Update body segment colors based on tissue pressure.
+    def update_contact_points_display(self, contact_points: List['ContactPoint']) -> None:
+        """Display pressure at actual contact points on body surface.
 
         Args:
-            segment_pressures: Dict mapping segment name to pressure in Pascals
+            contact_points: List of ContactPoint objects with position and pressure
+        """
+        if self._plotter is None:
+            return
+
+        # Remove old contact points display
+        if self._contact_points_actor is not None:
+            self._plotter.remove_actor(self._contact_points_actor)
+            self._contact_points_actor = None
+
+        # Remove old scalar bar
+        if self._scalar_bar_actor is not None:
+            self._plotter.remove_actor(self._scalar_bar_actor)
+            self._scalar_bar_actor = None
+
+        if not contact_points:
+            return
+
+        # Extract positions and pressures
+        positions = np.array([cp.position for cp in contact_points])
+        pressures = np.array([cp.pressure for cp in contact_points])
+
+        max_pressure = pressures.max() if len(pressures) > 0 else 0
+        if max_pressure == 0:
+            return
+
+        # Create small patches at each contact point
+        patch_size = self.mattress.column_width * 0.8  # Slightly smaller than column
+        patches = []
+
+        for cp in contact_points:
+            # Create a small square patch at the contact point
+            x, y, z = cp.position
+            half = patch_size / 2
+            patch = pv.Plane(
+                center=(x, y, z + 0.002),  # Slightly above mattress
+                direction=(0, 0, 1),
+                i_size=patch_size,
+                j_size=patch_size,
+                i_resolution=1,
+                j_resolution=1
+            )
+            # Assign pressure to this patch
+            patch.cell_data["pressure"] = np.array([cp.pressure])
+            patches.append(patch)
+
+        if patches:
+            # Combine all patches into one mesh
+            combined = pv.MultiBlock(patches).combine()
+
+            self._contact_points_actor = self._plotter.add_mesh(
+                combined,
+                scalars="pressure",
+                cmap=self._pressure_cmap,
+                clim=[0, max_pressure],
+                opacity=0.95,
+                show_scalar_bar=True,
+                scalar_bar_args={
+                    "title": "Tissue Pressure (Pa)",
+                    "position_x": 0.85,
+                    "position_y": 0.1,
+                    "width": 0.1,
+                    "height": 0.4,
+                    "title_font_size": 12,
+                    "label_font_size": 10,
+                },
+                name="contact_pressure"
+            )
+
+    def update_segment_pressure_display(self, segment_pressures: Dict[str, float]) -> None:
+        """Legacy: Update body segment colors based on tissue pressure.
+
+        DEPRECATED: Use update_contact_points_display() for accurate visualization.
         """
         self._current_segment_pressures = segment_pressures
 
@@ -177,13 +232,12 @@ class Visualizer:
             self._plotter.remove_actor(self._scalar_bar_actor)
             self._scalar_bar_actor = None
 
-        # Update body meshes with new pressure colors
+        # For legacy mode, just update body meshes (skin color only)
         self.update_body_meshes()
 
-        # Add scalar bar for pressure legend
+        # Add scalar bar showing max pressure
         max_pressure = max(segment_pressures.values()) if segment_pressures else 0
         if max_pressure > 0:
-            # Create a dummy mesh just for the scalar bar
             dummy = pv.Box(bounds=[0, 0.001, 0, 0.001, -1, -0.999])
             dummy.point_data["pressure"] = np.array([0, max_pressure, 0, 0, 0, 0, 0, 0])
             self._scalar_bar_actor = self._plotter.add_mesh(
@@ -191,7 +245,7 @@ class Visualizer:
                 scalars="pressure",
                 cmap=self._pressure_cmap,
                 clim=[0, max_pressure],
-                opacity=0,  # Invisible mesh, just for scalar bar
+                opacity=0,
                 show_scalar_bar=True,
                 scalar_bar_args={
                     "title": "Tissue Pressure (Pa)",

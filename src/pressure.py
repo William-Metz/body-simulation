@@ -1,9 +1,103 @@
 """Pressure calculation on body tissue from mattress contact."""
 import numpy as np
-from typing import List, Dict
+from typing import List, Dict, Tuple
+from dataclasses import dataclass
 
 from src.body import Segment
 from src.mattress import Mattress
+
+
+@dataclass
+class ContactPoint:
+    """A point on the body surface in contact with the mattress."""
+    position: np.ndarray  # World position (x, y, z)
+    pressure: float       # Pressure in Pascals
+    segment_name: str     # Which segment this point belongs to
+
+
+def calculate_contact_points(segments: List[Segment], mattress: Mattress,
+                             samples_per_segment: int = 25) -> List[ContactPoint]:
+    """Calculate pressure at sampled contact points on body surface.
+
+    Returns a list of ContactPoint objects representing actual contact
+    locations with their local pressure values.
+
+    Args:
+        segments: Body segments to analyze
+        mattress: Mattress to check contact against
+        samples_per_segment: Number of sample points per segment (e.g., 25 = 5x5 grid)
+    """
+    contact_points = []
+    contact_tolerance = 0.02  # 2cm
+
+    for segment in segments:
+        points = _sample_segment_contact_points(segment, mattress, contact_tolerance, samples_per_segment)
+        contact_points.extend(points)
+
+    return contact_points
+
+
+def _sample_segment_contact_points(segment: Segment, mattress: Mattress,
+                                    contact_tolerance: float,
+                                    n_samples: int) -> List[ContactPoint]:
+    """Sample contact points on a segment's bottom surface."""
+    contact_points = []
+
+    # Determine grid size (approximate square root)
+    grid_size = int(np.sqrt(n_samples))
+    if grid_size < 2:
+        grid_size = 2
+
+    half_w = segment.width / 2
+    half_d = segment.depth / 2
+    half_h = segment.height / 2
+
+    # Check if segment is rotated
+    is_rotated = hasattr(segment, 'rotation') and not np.allclose(segment.rotation, 0)
+    R = segment.get_rotation_matrix() if is_rotated else np.eye(3)
+
+    # Sample grid on segment's bottom surface (in local coordinates)
+    for i in range(grid_size):
+        for j in range(grid_size):
+            # Local coordinates on bottom surface
+            local_x = -half_w + (i + 0.5) * segment.width / grid_size
+            local_y = -half_d + (j + 0.5) * segment.depth / grid_size
+            local_z = -half_h  # Bottom of segment
+
+            local_pt = np.array([local_x, local_y, local_z])
+
+            # Transform to world coordinates
+            world_pt = segment.position + R @ local_pt
+
+            # Find which mattress column this point is over
+            col_idx = int(world_pt[0] / mattress.column_width)
+            row_idx = int(world_pt[1] / mattress.column_depth)
+
+            # Check bounds
+            if col_idx < 0 or col_idx >= mattress.cols or row_idx < 0 or row_idx >= mattress.rows:
+                continue
+
+            col = mattress.get_column(row_idx, col_idx)
+            col_top_z = col.get_top_z()
+
+            # Check if this point is in contact with the mattress
+            if world_pt[2] <= col_top_z + contact_tolerance:
+                # Calculate local pressure at this point
+                # Pressure = (segment_mass * gravity / segment_footprint)
+                # This gives uniform pressure across the segment's contact area
+                segment_footprint = segment.width * segment.depth
+                pressure = (segment.mass * 9.81) / segment_footprint
+
+                # Position the contact point at the mattress surface (not inside it)
+                contact_pos = np.array([world_pt[0], world_pt[1], col_top_z + 0.001])
+
+                contact_points.append(ContactPoint(
+                    position=contact_pos,
+                    pressure=pressure,
+                    segment_name=segment.name
+                ))
+
+    return contact_points
 
 
 def calculate_segment_pressures(segments: List[Segment], mattress: Mattress) -> Dict[str, float]:

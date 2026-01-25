@@ -4,7 +4,7 @@ import numpy as np
 from src.body import Body
 from src.mattress import Mattress
 from src.simulator import Simulator
-from src.pressure import calculate_segment_pressures
+from src.pressure import calculate_contact_points
 from src.visualizer import Visualizer
 from src.presets import (
     get_preset_names, get_preset,
@@ -47,8 +47,8 @@ class Application:
         self.visualizer.update_body_meshes()
 
         # Calculate and display pressure
-        pressures = calculate_segment_pressures(self.body.segments, self.mattress)
-        self.visualizer.update_segment_pressure_display(pressures)
+        pressures = calculate_contact_points(self.body.segments, self.mattress)
+        self.visualizer.update_contact_points_display(pressures)
 
         # Force render to update display
         if self.visualizer._plotter is not None:
@@ -91,8 +91,8 @@ class Application:
         self.visualizer.update_body_meshes()
 
         # Calculate and display pressure
-        pressures = calculate_segment_pressures(self.body.segments, self.mattress)
-        self.visualizer.update_segment_pressure_display(pressures)
+        pressures = calculate_contact_points(self.body.segments, self.mattress)
+        self.visualizer.update_contact_points_display(pressures)
 
     def _add_preset_buttons(self, plotter) -> None:
         """Add preset selection buttons to the plotter."""
@@ -121,8 +121,8 @@ class Application:
                     self.simulator.settle()
                     self.visualizer.update_mattress_meshes()
                     self.visualizer.update_body_meshes()
-                    pressures = calculate_segment_pressures(self.body.segments, self.mattress)
-                    self.visualizer.update_segment_pressure_display(pressures)
+                    pressures = calculate_contact_points(self.body.segments, self.mattress)
+                    self.visualizer.update_contact_points_display(pressures)
                     if self.visualizer._plotter is not None:
                         self.visualizer._plotter.render()
                     print(f"Applied {preset_name} - press SPACE to animate")
@@ -204,8 +204,8 @@ class Application:
         self.visualizer.update_body_meshes()
 
         # Calculate and display pressure
-        pressures = calculate_segment_pressures(self.body.segments, self.mattress)
-        self.visualizer.update_segment_pressure_display(pressures)
+        pressures = calculate_contact_points(self.body.segments, self.mattress)
+        self.visualizer.update_contact_points_display(pressures)
 
         if self.visualizer._plotter is not None:
             self.visualizer._plotter.render()
