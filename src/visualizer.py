@@ -166,39 +166,40 @@ class Visualizer:
         if not contact_points:
             return
 
-        # Extract positions and pressures
-        positions = np.array([cp.position for cp in contact_points])
-        pressures = np.array([cp.pressure for cp in contact_points])
+        n_patches = len(contact_points)
 
-        max_pressure = pressures.max() if len(pressures) > 0 else 0
+        # Build a single mesh with all contact patches (much faster than individual planes)
+        # Pre-allocate arrays for vertices and faces
+        vertices = np.zeros((n_patches * 4, 3))
+        faces = np.zeros((n_patches, 5), dtype=int)  # VTK format: [4, v0, v1, v2, v3]
+        pressures = np.zeros(n_patches)
+
+        for i, cp in enumerate(contact_points):
+            x, y, z = cp.position
+            z = z + 0.002  # Slightly above mattress
+            patch_w, patch_d = cp.patch_size
+            hw, hd = patch_w / 2, patch_d / 2
+
+            # Four corners of the quad
+            base_idx = i * 4
+            vertices[base_idx + 0] = [x - hw, y - hd, z]
+            vertices[base_idx + 1] = [x + hw, y - hd, z]
+            vertices[base_idx + 2] = [x + hw, y + hd, z]
+            vertices[base_idx + 3] = [x - hw, y + hd, z]
+
+            # Face definition (4 vertices per quad)
+            faces[i] = [4, base_idx, base_idx + 1, base_idx + 2, base_idx + 3]
+            pressures[i] = cp.pressure
+
+        # Create single mesh from all quads
+        combined = pv.PolyData(vertices, faces.flatten())
+        combined.cell_data["pressure"] = pressures
+
+        max_pressure = pressures.max() if n_patches > 0 else 0
         if max_pressure == 0:
             return
 
-        # Create patches at each contact point using their individual sizes
-        patches = []
-
-        for cp in contact_points:
-            x, y, z = cp.position
-            patch_w, patch_d = cp.patch_size
-
-            # Create a patch matching the contact point's size (no gaps)
-            patch = pv.Plane(
-                center=(x, y, z + 0.002),  # Slightly above mattress
-                direction=(0, 0, 1),
-                i_size=patch_w,
-                j_size=patch_d,
-                i_resolution=1,
-                j_resolution=1
-            )
-            # Assign pressure to this patch
-            patch.cell_data["pressure"] = np.array([cp.pressure])
-            patches.append(patch)
-
-        if patches:
-            # Combine all patches into one mesh
-            combined = pv.MultiBlock(patches).combine()
-
-            self._contact_points_actor = self._plotter.add_mesh(
+        self._contact_points_actor = self._plotter.add_mesh(
                 combined,
                 scalars="pressure",
                 cmap=self._pressure_cmap,

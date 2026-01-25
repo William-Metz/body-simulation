@@ -17,7 +17,7 @@ class ContactPoint:
 
 
 def calculate_contact_points(segments: List[Segment], mattress: Mattress,
-                             patch_size: float = 0.005) -> List[ContactPoint]:
+                             patch_size: float = 0.02) -> List[ContactPoint]:
     """Calculate pressure at sampled contact points on body surface.
 
     Returns a list of ContactPoint objects representing actual contact
@@ -26,7 +26,7 @@ def calculate_contact_points(segments: List[Segment], mattress: Mattress,
     Args:
         segments: Body segments to analyze
         mattress: Mattress to check contact against
-        patch_size: Size of each contact patch in meters (default 5mm)
+        patch_size: Size of each contact patch in meters (default 2cm)
     """
     contact_points = []
     contact_tolerance = 0.02  # 2cm
