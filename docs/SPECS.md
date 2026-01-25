@@ -145,9 +145,16 @@ class Simulator:
 ### Pressure Module (`src/pressure.py`)
 
 ```python
-def calculate_segment_pressures(segments: list[Segment], mattress: Mattress) -> dict[str, float]
-    # Returns dict mapping segment name to average tissue pressure in Pascals
-    # Pressure is calculated on each body segment based on contact with mattress
+@dataclass
+class ContactPoint:
+    position: np.ndarray  # World position (x, y, z) of contact
+    pressure: float       # Pressure in Pascals at this point
+    segment_name: str     # Which body segment this point belongs to
+
+def calculate_contact_points(segments: list[Segment], mattress: Mattress,
+                             samples_per_segment: int = 25) -> list[ContactPoint]
+    # Returns list of contact points with pressure at actual contact locations
+    # Only includes points where segment bottom surface touches mattress
 ```
 
 ### Visualizer Module (`src/visualizer.py`)
@@ -155,10 +162,11 @@ def calculate_segment_pressures(segments: list[Segment], mattress: Mattress) -> 
 ```python
 class Visualizer:
     def __init__(body: Body, mattress: Mattress)
-    def update_segment_pressure_display(segment_pressures: dict[str, float])
-        # Colors body segment meshes based on tissue pressure values
+    def update_contact_points_display(contact_points: list[ContactPoint])
+        # Display pressure at actual contact points as colored patches
+        # Only shows pressure where body touches mattress (not entire segment)
     def update_body_meshes()
-        # Update segment positions and apply pressure-based coloring
+        # Update segment positions (skin color, no pressure coloring)
     def update_mattress_meshes()
     def show()
 ```
