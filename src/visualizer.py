@@ -174,19 +174,19 @@ class Visualizer:
         if max_pressure == 0:
             return
 
-        # Create small patches at each contact point
-        patch_size = self.mattress.column_width * 0.8  # Slightly smaller than column
+        # Create patches at each contact point using their individual sizes
         patches = []
 
         for cp in contact_points:
-            # Create a small square patch at the contact point
             x, y, z = cp.position
-            half = patch_size / 2
+            patch_w, patch_d = cp.patch_size
+
+            # Create a patch matching the contact point's size (no gaps)
             patch = pv.Plane(
                 center=(x, y, z + 0.002),  # Slightly above mattress
                 direction=(0, 0, 1),
-                i_size=patch_size,
-                j_size=patch_size,
+                i_size=patch_w,
+                j_size=patch_d,
                 i_resolution=1,
                 j_resolution=1
             )

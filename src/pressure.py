@@ -1,6 +1,6 @@
 """Pressure calculation on body tissue from mattress contact."""
 import numpy as np
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass
 
 from src.body import Segment
@@ -13,10 +13,11 @@ class ContactPoint:
     position: np.ndarray  # World position (x, y, z)
     pressure: float       # Pressure in Pascals
     segment_name: str     # Which segment this point belongs to
+    patch_size: Tuple[float, float] = (0.005, 0.005)  # Width, depth of this patch
 
 
 def calculate_contact_points(segments: List[Segment], mattress: Mattress,
-                             samples_per_segment: int = 25) -> List[ContactPoint]:
+                             patch_size: float = 0.005) -> List[ContactPoint]:
     """Calculate pressure at sampled contact points on body surface.
 
     Returns a list of ContactPoint objects representing actual contact
@@ -25,13 +26,13 @@ def calculate_contact_points(segments: List[Segment], mattress: Mattress,
     Args:
         segments: Body segments to analyze
         mattress: Mattress to check contact against
-        samples_per_segment: Number of sample points per segment (e.g., 25 = 5x5 grid)
+        patch_size: Size of each contact patch in meters (default 5mm)
     """
     contact_points = []
     contact_tolerance = 0.02  # 2cm
 
     for segment in segments:
-        points = _sample_segment_contact_points(segment, mattress, contact_tolerance, samples_per_segment)
+        points = _sample_segment_contact_points(segment, mattress, contact_tolerance, patch_size)
         contact_points.extend(points)
 
     return contact_points
@@ -39,29 +40,32 @@ def calculate_contact_points(segments: List[Segment], mattress: Mattress,
 
 def _sample_segment_contact_points(segment: Segment, mattress: Mattress,
                                     contact_tolerance: float,
-                                    n_samples: int) -> List[ContactPoint]:
-    """Sample contact points on a segment's bottom surface."""
+                                    patch_size: float) -> List[ContactPoint]:
+    """Sample contact points on a segment's bottom surface using a dense grid."""
     contact_points = []
-
-    # Determine grid size (approximate square root)
-    grid_size = int(np.sqrt(n_samples))
-    if grid_size < 2:
-        grid_size = 2
 
     half_w = segment.width / 2
     half_d = segment.depth / 2
     half_h = segment.height / 2
 
+    # Calculate grid dimensions based on patch size (no gaps)
+    grid_cols = max(1, int(np.ceil(segment.width / patch_size)))
+    grid_rows = max(1, int(np.ceil(segment.depth / patch_size)))
+
+    # Actual patch size to fit segment exactly
+    actual_patch_w = segment.width / grid_cols
+    actual_patch_d = segment.depth / grid_rows
+
     # Check if segment is rotated
     is_rotated = hasattr(segment, 'rotation') and not np.allclose(segment.rotation, 0)
     R = segment.get_rotation_matrix() if is_rotated else np.eye(3)
 
-    # Sample grid on segment's bottom surface (in local coordinates)
-    for i in range(grid_size):
-        for j in range(grid_size):
-            # Local coordinates on bottom surface
-            local_x = -half_w + (i + 0.5) * segment.width / grid_size
-            local_y = -half_d + (j + 0.5) * segment.depth / grid_size
+    # Sample dense grid on segment's bottom surface (in local coordinates)
+    for i in range(grid_cols):
+        for j in range(grid_rows):
+            # Local coordinates on bottom surface (center of each patch)
+            local_x = -half_w + (i + 0.5) * actual_patch_w
+            local_y = -half_d + (j + 0.5) * actual_patch_d
             local_z = -half_h  # Bottom of segment
 
             local_pt = np.array([local_x, local_y, local_z])
@@ -83,18 +87,17 @@ def _sample_segment_contact_points(segment: Segment, mattress: Mattress,
             # Check if this point is in contact with the mattress
             if world_pt[2] <= col_top_z + contact_tolerance:
                 # Calculate local pressure at this point
-                # Pressure = (segment_mass * gravity / segment_footprint)
-                # This gives uniform pressure across the segment's contact area
                 segment_footprint = segment.width * segment.depth
                 pressure = (segment.mass * 9.81) / segment_footprint
 
-                # Position the contact point at the mattress surface (not inside it)
+                # Store the contact point with its patch dimensions
                 contact_pos = np.array([world_pt[0], world_pt[1], col_top_z + 0.001])
 
                 contact_points.append(ContactPoint(
                     position=contact_pos,
                     pressure=pressure,
-                    segment_name=segment.name
+                    segment_name=segment.name,
+                    patch_size=(actual_patch_w, actual_patch_d)
                 ))
 
     return contact_points
